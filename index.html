@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReceiptPacket — Margin-Safe Receipt Line-Numbering &amp; 20-Second Renumber</title>
+  <meta name="description" content="Stamp spreadsheet line numbers onto expense receipts in a dedicated margin gutter (0% text overlap), insert forgotten receipts with instant auto-renumbering, and generate an audit Table of Contents — 100% locally in your browser." />
+  <link rel="stylesheet" href="./styles.css" />
+  <script>
+    // Optional Cloudflare Worker endpoint for anonymous session-deduplicated event counts.
+    // Leave empty until deployed; tool gracefully logs locally with zero network errors.
+    window.RECEIPTPACKET_COUNTER_ENDPOINT = '';
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-stamp" aria-hidden="true">LINE #101</span>
+        <div>
+          <span class="brand-name">ReceiptPacket</span>
+          <span class="brand-tag">Browser-Local Expense Audit Utility</span>
+        </div>
+      </div>
+      <div class="privacy-pill" title="All PDF parsing, merging, and stamping happens locally in browser memory. Zero files are ever uploaded.">
+        <span class="privacy-dot" aria-hidden="true"></span>
+        <span>100% Local in Browser · Zero File Uploads</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Hero Section -->
+    <section class="hero-grid" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">EXPENSE PACKET AUDIT WORKFLOW</p>
+        <h1 id="hero-title">Stamp spreadsheet line numbers onto receipts without covering a single dollar sign.</h1>
+        <p class="hero-lead">
+          Drop your PDF or photo receipts, paste line numbers from your expense sheet, and export a clean packet with a <strong>dedicated margin-safe red audit stamp</strong> and <strong>Page 1 Table of Contents</strong>. Forgot a taxi receipt in the middle? Insert it and auto-renumber every downstream receipt in under a second.
+        </p>
+        <div class="hero-actions">
+          <button type="button" id="btn-load-sample" class="btn btn-primary">
+            Load Built-in 2-Page Sample Packet
+          </button>
+          <button type="button" id="btn-hero-upload" class="btn btn-secondary">
+            Drop Your Own Receipts
+          </button>
+        </div>
+        <ul class="trust-strip" aria-label="Privacy and pricing guarantees">
+          <li><strong>Zero upload:</strong> files never leave your computer</li>
+          <li><strong>0% overlap:</strong> page canvas expands into a clean gutter</li>
+          <li><strong>Free demo:</strong> no signup, no watermark, no email wall</li>
+        </ul>
+      </div>
+
+      <!-- Visual Before/After Margin-Safe Diagram -->
+      <aside class="hero-diagram" aria-label="Before and after comparison showing margin-safe gutter stamping">
+        <div class="diagram-header">
+          <span class="diagram-title">WHY MARGIN-SAFE GUTTER STAMPING MATTERS</span>
+          <span class="mono-badge">0.00% TEXT OVERLAP</span>
+        </div>
+        <div class="compare-cards">
+          <div class="mini-doc mini-doc-bad">
+            <div class="mini-label bad-label">Naive Overlay Stamp</div>
+            <div class="mini-sheet">
+              <div class="mini-row">
+                <span class="mini-vendor">HARBORVIEW HOTEL</span>
+                <span class="mini-amt">$248.50</span>
+              </div>
+              <div class="bad-stamp-overlay">LINE #101</div>
+              <div class="mini-line w-80"></div>
+              <div class="mini-line w-60"></div>
+              <div class="mini-line w-90"></div>
+            </div>
+            <p class="mini-caption">Covers top-right totals, dates, or tax IDs on tight receipts.</p>
+          </div>
+
+          <div class="mini-doc mini-doc-good">
+            <div class="mini-label good-label">ReceiptPacket Margin Gutter</div>
+            <div class="mini-sheet-expanded">
+              <div class="mini-gutter">
+                <span class="good-stamp-pill">LINE #101</span>
+                <span class="mini-gutter-meta">p. 2 · Audit Safe</span>
+              </div>
+              <div class="mini-original-body">
+                <div class="mini-row">
+                  <span class="mini-vendor">HARBORVIEW HOTEL</span>
+                  <span class="mini-amt">$248.50</span>
+                </div>
+                <div class="mini-line w-80"></div>
+                <div class="mini-line w-60"></div>
+                <div class="mini-line w-90"></div>
+              </div>
+            </div>
+            <p class="mini-caption">Adds a clean +48pt header band above the receipt. Original pixels untouched.</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Mode Switcher -->
+    <nav class="mode-bar" role="tablist" aria-label="Workspace modes">
+      <button
+        type="button"
+        id="tab-audit"
+        class="mode-tab active"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-audit"
+      >
+        <span class="tab-kicker">FLAGSHIP WORKFLOW</span>
+        <span class="tab-title">Line-Number Stamp &amp; 20s Insert/Renumber</span>
+      </button>
+      <button
+        type="button"
+        id="tab-plain"
+        class="mode-tab"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-plain"
+      >
+        <span class="tab-kicker">100% FREE UTILITY</span>
+        <span class="tab-title">Plain PDF &amp; Receipt Merge (No Stamps)</span>
+      </button>
+    </nav>
+
+    <!-- MODE 1: Flagship Audit Stamp & 20s Insert/Renumber -->
+    <section id="panel-audit" class="workspace-panel" role="tabpanel" aria-labelledby="tab-audit">
+      <!-- 20-Second Insert Missing Receipt Banner -->
+      <div id="insert-banner" class="insert-banner">
+        <div class="insert-banner-left">
+          <div class="insert-eyebrow">20-SECOND FORGOTTEN RECEIPT TEST</div>
+          <h2 class="insert-title">Forgot a receipt mid-packet? Insert &amp; auto-renumber without starting over.</h2>
+          <p class="insert-desc" id="insert-desc">
+            Try inserting the built-in <strong>Forgotten Airport Taxi Receipt ($36.75)</strong> between Line <code>#101</code> and <code>#102</code> — or drop your own missing receipt at any slot. Downstream line numbers and the Page 1 Cover TOC update automatically.
+          </p>
+        </div>
+        <div class="insert-banner-controls">
+          <label class="field-label" for="insert-position-select">Insert position</label>
+          <select id="insert-position-select" class="select-input">
+            <option value="middle">Between #101 and #102 (Mid-packet)</option>
+            <option value="start">At start (Before first receipt)</option>
+            <option value="end">At end (After last receipt)</option>
+          </select>
+          <div class="insert-btn-row">
+            <button type="button" id="btn-insert-forgotten" class="btn btn-crimson">
+              Insert Forgotten Taxi ($36.75) &amp; Renumber
+            </button>
+            <button type="button" id="btn-insert-custom" class="btn btn-secondary btn-sm">
+              Insert Own File…
+            </button>
+            <input type="file" id="input-insert-custom" accept=".pdf,image/png,image/jpeg,.png,.jpg,.jpeg" hidden />
+          </div>
+          <div id="renumber-timing-badge" class="timing-badge hidden" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Column: Inputs & Spreadsheet Paste -->
+        <div class="col-inputs">
+          <div class="card">
+            <div class="card-head">
+              <h3>1. Add Receipts</h3>
+              <button type="button" id="btn-clear-audit" class="btn-link">Clear all</button>
+            </div>
+            <div id="audit-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF, PNG, or JPG receipts here or click to browse">
+              <div class="dropzone-title">Drop PDF, PNG, or JPG receipts here</div>
+              <div class="dropzone-sub">Processed locally in memory · Multi-page PDFs &amp; rotated scans supported</div>
+              <div class="dropzone-actions">
+                <button type="button" id="btn-browse-audit" class="btn btn-secondary btn-sm">Choose Files</button>
+                <button type="button" id="btn-load-sample-inline" class="btn btn-ghost btn-sm">Load 2-Page Sample</button>
+              </div>
+              <input type="file" id="input-audit-files" accept=".pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>2. Paste Spreadsheet Line Numbers</h3>
+              <span class="card-hint">Excel / Sheets TSV, CSV, or list</span>
+            </div>
+            <label class="sr-only" for="spreadsheet-input">Spreadsheet rows or line numbers</label>
+            <textarea
+              id="spreadsheet-input"
+              class="code-textarea"
+              rows="5"
+              placeholder="Paste from Excel / Google Sheets, e.g.:&#10;101&#9;Harborview Hotel Folio&#9;$248.50&#10;102&#9;MetroRail Express Ticket&#9;$42.00&#10;— or simply: 101, 102, 103"
+            ></textarea>
+            <div class="card-actions-row">
+              <button type="button" id="btn-apply-lines" class="btn btn-secondary btn-sm">Apply to Queue</button>
+              <button type="button" id="btn-sort-lines" class="btn btn-ghost btn-sm">Sort by Line #</button>
+              <button type="button" id="btn-renumber-seq" class="btn btn-ghost btn-sm">Sequentialize</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>3. Stamp &amp; Packet Options</h3>
+            </div>
+            <div class="options-grid">
+              <div>
+                <label class="field-label" for="packet-title-input">Cover Sheet Title</label>
+                <input type="text" id="packet-title-input" class="text-input" value="Q4 Travel Expense Receipt Packet" maxlength="80" />
+              </div>
+              <div>
+                <label class="field-label" for="gutter-select">Margin-Safe Gutter Placement</label>
+                <select id="gutter-select" class="select-input">
+                  <option value="top">Top Header Band (+48pt above receipt)</option>
+                  <option value="right">Right Margin Gutter (+108pt right of receipt)</option>
+                </select>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-cover-sheet" checked />
+                <span>Include Page 1 Cover Sheet &amp; Table of Contents</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Packet Queue, Audit Checks & Live TOC Preview -->
+        <div class="col-ledger">
+          <!-- Audit Status Panel -->
+          <div id="audit-status-card" class="audit-status-card status-neutral" role="status" aria-live="polite">
+            <div class="audit-status-top">
+              <div>
+                <span class="audit-pill" id="audit-status-pill">READY</span>
+                <strong id="audit-status-headline">Load the built-in 2-page sample or drop receipts to begin.</strong>
+              </div>
+              <div class="audit-metrics" id="audit-metrics">0 items · 0 pages</div>
+            </div>
+            <ul id="audit-warnings-list" class="audit-warnings-list hidden"></ul>
+          </div>
+
+          <!-- Interactive Receipt Queue Table -->
+          <div class="card ledger-card">
+            <div class="card-head">
+              <h3>Packet Order &amp; Line Assignments</h3>
+              <span class="card-hint">Edit any line # inline · Zero silent page drops</span>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th class="col-line">Line #</th>
+                    <th class="col-item">Receipt / File</th>
+                    <th class="col-amt">Amount</th>
+                    <th class="col-pg">Pages</th>
+                    <th class="col-st">Audit</th>
+                    <th class="col-act">Order</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-queue-body">
+                  <tr class="empty-row">
+                    <td colspan="6">
+                      No receipts loaded yet. Click <strong>Load Built-in 2-Page Sample Packet</strong> above to test margin-safe stamping and 20-second renumbering right away.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Export Action & Live Cover TOC Preview -->
+          <div class="card export-card">
+            <div class="export-bar">
+              <div>
+                <h3 class="export-title">Export Stamped Audit Packet</h3>
+                <p class="export-sub" id="export-summary-text">
+                  Generates Cover Sheet TOC + margin-safe red audit stamps locally in your browser.
+                </p>
+              </div>
+              <div class="export-buttons">
+                <button type="button" id="btn-export-audit" class="btn btn-primary" disabled>
+                  Export Stamped PDF
+                </button>
+                <button type="button" id="btn-preview-pdf" class="btn btn-secondary hidden">
+                  Open PDF Preview
+                </button>
+              </div>
+            </div>
+
+            <!-- Live TOC Preview Table -->
+            <div id="toc-preview-box" class="toc-preview hidden">
+              <div class="toc-preview-head">
+                <span id="toc-preview-label">PAGE 1 COVER SHEET PREVIEW</span>
+                <span id="toc-preview-meta" class="mono-meta"></span>
+              </div>
+              <div id="toc-preview-rows" class="toc-preview-rows"></div>
+            </div>
+
+            <!-- Inline Post-Export Honest Validation Banner (synced with modal) -->
+            <div id="inline-validation-banner" class="validation-inline hidden" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: Free Plain Merge -->
+    <section id="panel-plain" class="workspace-panel hidden" role="tabpanel" aria-labelledby="tab-plain">
+      <div class="plain-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3>Free Plain Receipt &amp; PDF Merger</h3>
+            <span class="mono-badge">NO WATERMARK · NO UPLOAD</span>
+          </div>
+          <p class="plain-intro">
+            Just need to combine multiple PDFs, PNGs, or JPGs into a single clean PDF without line stamps or a cover sheet? Drag files below, reorder them, and merge 100% locally.
+          </p>
+          <div id="plain-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF, PNG, or JPG files to merge">
+            <div class="dropzone-title">Drop files to merge in browser</div>
+            <div class="dropzone-sub">PDF, PNG, and JPG · Original pages preserved cleanly</div>
+            <div class="dropzone-actions">
+              <button type="button" id="btn-browse-plain" class="btn btn-secondary btn-sm">Choose Files</button>
+              <button type="button" id="btn-plain-load-sample" class="btn btn-ghost btn-sm">Load Sample Receipts</button>
+            </div>
+            <input type="file" id="input-plain-files" accept=".pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden />
+          </div>
+          <div id="plain-errors" class="audit-warnings-list hidden"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Merge Queue</h3>
+            <button type="button" id="btn-clear-plain" class="btn-link">Clear all</button>
+          </div>
+          <ul id="plain-queue-list" class="plain-queue-list">
+            <li class="empty-plain">No files added yet.</li>
+          </ul>
+          <div class="plain-footer">
+            <span id="plain-status-text" class="export-sub">0 files ready</span>
+            <button type="button" id="btn-export-plain" class="btn btn-primary" disabled>
+              Merge &amp; Download Free PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>ReceiptPacket</strong> — 100% browser-local PDF receipt line-numbering demo.
+        Your receipts are never uploaded to any server; no cookies, no email collection, no payment checkout.
+      </div>
+      <div>
+        Contact &amp; feedback: <a href="mailto:jundai0824@gmail.com">jundai0824@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Post-Export Honest Demand-Validation Modal (no email input, no checkout) -->
+  <div id="intent-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="intent-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">PDF EXPORTED LOCALLY</span>
+          <h2 id="intent-modal-title">Your stamped packet is ready.</h2>
+        </div>
+        <button type="button" id="btn-close-modal" class="modal-close" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <p id="modal-export-meta" class="modal-meta"></p>
+
+      <div class="price-callout">
+        <div class="price-headline">Planned one-time desktop price: $19 (Not for sale yet — validating demand)</div>
+        <p class="price-sub">
+          We're deciding whether to build a fast offline desktop app (folder batching, saved templates, watch-folder auto-renumbering). Click one option below — completely anonymous, no email or checkout.
+        </p>
+      </div>
+
+      <div class="intent-grid" role="group" aria-label="Anonymous platform demand poll">
+        <button type="button" class="intent-btn" data-intent="intent_mac">
+          <span class="intent-btn-title">Would buy Mac version ($19)</span>
+          <span class="intent-btn-sub">Native offline macOS app · one-time price</span>
+        </button>
+        <button type="button" class="intent-btn" data-intent="intent_windows">
+          <span class="intent-btn-title">Would buy Windows version ($19)</span>
+          <span class="intent-btn-sub">Offline Windows desktop app · one-time price</span>
+        </button>
+        <button type="button" class="intent-btn" data-intent="intent_other">
+          <span class="intent-btn-title">Would buy Other platform ($19)</span>
+          <span class="intent-btn-sub">Linux / cross-platform / web offline</span>
+        </button>
+        <button type="button" class="intent-btn intent-btn-muted" data-intent="intent_no">
+          <span class="intent-btn-title">No thanks, free tool is enough</span>
+          <span class="intent-btn-sub">Happy with the free browser demo</span>
+        </button>
+      </div>
+
+      <div id="intent-thanks" class="intent-thanks hidden" role="status" aria-live="polite"></div>
+
+      <div class="modal-footer-note">
+        Anonymous session count only · Zero PII · Questions? <a href="mailto:jundai0824@gmail.com">jundai0824@gmail.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.bundle.js"></script>
+</body>
+</html>
