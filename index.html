@@ -7,9 +7,8 @@
   <meta name="description" content="Stamp spreadsheet line numbers onto expense receipts in a dedicated margin gutter (0% text overlap), insert forgotten receipts with instant auto-renumbering, and generate an audit Table of Contents — 100% locally in your browser." />
   <link rel="stylesheet" href="./styles.css" />
   <script>
-    // Optional Cloudflare Worker endpoint for anonymous session-deduplicated event counts.
-    // Leave empty until deployed; tool gracefully logs locally with zero network errors.
-    window.RECEIPTPACKET_COUNTER_ENDPOINT = '';
+    // Cloudflare Worker endpoint for anonymous session-deduplicated event counts (zero PII, zero file uploads).
+    window.RECEIPTPACKET_COUNTER_ENDPOINT = 'https://receipt-packet-counter.initiald0824.workers.dev';
   </script>
 </head>
 <body>
